@@ -38,8 +38,36 @@ loadCatalog();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
+const HOST = "0.0.0.0";
 
-app.use(cors());
+const LOCAL_DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
+const configuredOrigins = (process.env.CORS_ORIGIN ?? "")
+  .split(",")
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+const allowedOrigins = new Set(
+  configuredOrigins.length > 0
+    ? configuredOrigins
+    : process.env.NODE_ENV === "production"
+      ? []
+      : LOCAL_DEV_ORIGINS
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow non-browser requests (no Origin header: curl, server-to-server MCP, health checks)
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.trim().replace(/\/+$/, "");
+      callback(null, allowedOrigins.has(normalized));
+    },
+    allowedHeaders: ["Authorization", "Content-Type", "Accept"],
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  })
+);
 app.use(express.json({ limit: "1mb" }));
 
 interface AuthedRequest extends Request {
@@ -417,9 +445,9 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   const c = loadCatalog();
   console.log(
-    `Twiggy Commerce API listening on http://localhost:${PORT} (${c.restaurants.length} restaurants, ${c.dishes.length} dishes loaded)`
+    `Twiggy Commerce API listening on http://${HOST}:${PORT} (${c.restaurants.length} restaurants, ${c.dishes.length} dishes loaded)`
   );
 });

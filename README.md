@@ -143,7 +143,8 @@ All environment variables are optional for local demo use (loaded via `dotenv/co
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PORT` | `4000` | HTTP port for Express API and `/mcp` |
+| `PORT` | `4000` | HTTP port for Express API and `/mcp` (binds to `0.0.0.0`) |
+| `CORS_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173` (non-prod only) | Comma-separated allowlist of permitted browser origins |
 | `JWT_SECRET` | Random 32-byte hex per startup | HS256 signing secret (used if length `>= 32`) |
 | `JWT_ISSUER` | `twiggy-commerce-api` | Expected JWT `iss` claim |
 | `JWT_AUDIENCE` | `twiggy-genie-clients` | Expected JWT `aud` claim |
@@ -153,6 +154,30 @@ All environment variables are optional for local demo use (loaded via `dotenv/co
 | `EVAL_TOKEN_TTL_SECONDS` | `3600` | Lifetime for eval tokens (seconds) |
 | `NODE_ENV` | Unset | When `"production"`, disables `POST /api/eval/token` |
 | `ENFORCE_OPEN_HOURS` | `"false"` | When `"true"`, enforces `Asia/Kolkata` `open_hours` alongside `is_open` |
+
+**Frontend Environment Variable (Vercel / Vite build):**
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | `""` (uses Vite dev proxy) | Production backend base URL (e.g., `https://<service>.onrender.com`, no trailing slash). Do not put secrets in `VITE_*` variables. |
+
+---
+
+## Deployment (Hackathon Demo: Vercel + Render)
+
+> **Hackathon Demo Notice:** This deployment uses **in-memory storage** (`backend/src/store/memoryStore.ts`). All users, profiles, carts, confirmations, and orders are lost on every restart, redeploy, or Render free-tier idle spin-down. Run **1 backend instance only**.
+
+- **Backend (Render Web Service):**
+  - Root Directory: `.` (repo root, so `data/raw/twiggy_genie_v1/` and workspace `node_modules` are available)
+  - Build Command: `npm install && npm run build:backend`
+  - Start Command: `npm run start:backend`
+  - Health Check Path: `/health`
+  - Environment variables: set `JWT_SECRET` (random `>= 32` chars), `CORS_ORIGIN=https://<your-vercel-app>.vercel.app`, `EVAL_MODE=true`, `ENFORCE_OPEN_HOURS=false`. **Leave `NODE_ENV` unset or set to `demo`** (not `production`) so the demo UI's automatic `POST /api/eval/token` session initialization remains enabled.
+- **Frontend (Vercel):**
+  - Root Directory: `frontend`
+  - Build Command: `npm run build`
+  - Output Directory: `dist`
+  - Environment variable: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
 
 ---
 
@@ -164,5 +189,5 @@ All environment variables are optional for local demo use (loaded via `dotenv/co
 - **Structured search, not LLM intent parsing:** Restaurant/menu search matches structured fields (`name`, `cuisine`, `city`, dish `name`). Natural-language intent understanding is expected from an external MCP client/LLM, and no LLM agent loop is embedded inside this repo.
 - **Wall-clock `open_hours` disabled by default:** `ENFORCE_OPEN_HOURS` defaults to off so demos run at any time of day; `is_open: false` is always strictly enforced.
 - **Demo UI scope:** On load, the React UI automatically creates an isolated session via `POST /api/eval/token` (it does not render login/signup or custom address-entry forms, though backend `/api/auth/signup`, `/api/auth/login`, and `/api/addresses` endpoints exist).
-- **Development security defaults:** `cors()` allows all origins, no rate limiting is configured, and `POST /api/eval/token` allows unauthenticated calls in non-production unless `EVAL_SECRET` or `EVAL_MODE=false` is set.
+- **Development security defaults:** No rate limiting is configured, `CORS_ORIGIN` should be restricted to the deployed frontend origin in hosted environments (defaults to `localhost:5173`/`127.0.0.1:5173` outside `NODE_ENV=production`), and `POST /api/eval/token` allows unauthenticated calls in non-production unless `EVAL_SECRET` or `EVAL_MODE=false` is set.
 - **High-value ack is REST-only:** External MCP clients cannot call a tool to self-acknowledge orders `> ₹2,000`; approval must occur via `/api/orders/confirmations/:id/acknowledge-high-value` (e.g., through the UI modal).

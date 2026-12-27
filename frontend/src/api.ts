@@ -151,6 +151,8 @@ export interface Order {
   updated_at: string;
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
 let authToken: string | null = null;
 
 export function setAuthToken(token: string | null) {
@@ -165,7 +167,8 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
   }
-  const res = await fetch(path, { ...init, headers });
+  const url = `${API_BASE_URL}${path}`;
+  const res = await fetch(url, { ...init, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || data.message || `Request failed (${res.status})`) as Error & {
